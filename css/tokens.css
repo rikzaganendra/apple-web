@@ -1,0 +1,262 @@
+/* ==========================================================================
+   DESIGN TOKENS
+   Apple ecosystem prototype — single source of truth for every visual value.
+   No selectors that paint UI live here; only custom properties on :root.
+   ========================================================================== */
+
+:root {
+  /* ---------------------------------------------------------------------
+     COLOR · CORE SURFACES
+     --------------------------------------------------------------------- */
+  --color-black: #000000;
+  --color-white: #ffffff;
+  --color-bg: #ffffff;
+  --color-bg-alt: #f5f5f7;
+  --color-bg-sunken: #fafafa;
+  --color-bg-elevated: #ffffff;
+  --color-bg-inverse: #1d1d1f;
+  --color-bg-inverse-soft: #2c2c2e;
+
+  /* ---------------------------------------------------------------------
+     COLOR · TEXT
+     --------------------------------------------------------------------- */
+  --color-text: #1d1d1f;
+  --color-text-inverse: #f5f5f7;
+  --color-text-secondary: #6e6e73;
+  --color-text-tertiary: #86868b;
+  --color-text-quaternary: #a1a1a6;
+  --color-text-on-dark: #f5f5f7;
+
+  /* ---------------------------------------------------------------------
+     COLOR · BORDERS & DIVIDERS
+     --------------------------------------------------------------------- */
+  --color-border: #d2d2d7;
+  --color-border-soft: #e8e8ed;
+  --color-border-strong: #b8b8bd;
+  --color-hairline: rgba(0, 0, 0, 0.08);
+  --color-hairline-dark: rgba(255, 255, 255, 0.12);
+
+  /* ---------------------------------------------------------------------
+     COLOR · INTERACTIVE
+     --------------------------------------------------------------------- */
+  --color-link: #0066cc;
+  --color-link-hover: #0077ed;
+  --color-accent: #0071e3;
+  --color-accent-hover: #0077ed;
+  --color-accent-active: #006edb;
+  --color-accent-soft: rgba(0, 113, 227, 0.08);
+  --color-focus-ring: rgba(0, 113, 227, 0.45);
+  --color-success: #008009;
+  --color-warning: #b25000;
+
+  /* ---------------------------------------------------------------------
+     COLOR · PLACEHOLDER SURFACES (illustration-free media blocks)
+     --------------------------------------------------------------------- */
+  --ph-radius: 24px;
+  --ph-radius-sm: 14px;
+  --ph-light-bg: #e8e8ed;
+  --ph-light-bg-alt: #f0f0f2;
+  --ph-light-border: #dcdce1;
+  --ph-light-label: #86868b;
+  --ph-dark-bg: #2c2c2e;
+  --ph-dark-bg-alt: #232325;
+  --ph-dark-border: #3a3a3c;
+  --ph-dark-label: #a1a1a6;
+  --ph-label-size: 0.8125rem;
+  --ph-label-weight: 500;
+  --ph-label-tracking: 0.02em;
+
+  /* ---------------------------------------------------------------------
+     COLOR · GLASS, SCRIM, BLUR
+     --------------------------------------------------------------------- */
+  --glass-nav-bg: rgba(251, 251, 253, 0.72);
+  --glass-header-bg: rgba(251, 251, 253, 0.72);
+  --glass-panel-bg: rgba(251, 251, 253, 0.94);
+  --glass-mobile-bg: rgba(251, 251, 253, 0.96);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-saturate: saturate(180%);
+  --glass-blur: blur(20px);
+  --glass-filter: saturate(180%) blur(20px);
+  --glass-filter-strong: saturate(190%) blur(28px);
+  --scrim-bg: rgba(0, 0, 0, 0.28);
+  --scrim-bg-strong: rgba(0, 0, 0, 0.42);
+  --page-blur-filter: blur(20px) brightness(0.88);
+
+  /* ---------------------------------------------------------------------
+     TYPOGRAPHY · FAMILIES
+     --------------------------------------------------------------------- */
+  --font-display:
+    "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont,
+    "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-text:
+    "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont,
+    "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono:
+    "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* ---------------------------------------------------------------------
+     TYPOGRAPHY · WEIGHTS
+     --------------------------------------------------------------------- */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* ---------------------------------------------------------------------
+     TYPOGRAPHY · SCALE (fluid, clamp-based)
+     --------------------------------------------------------------------- */
+  --text-hero: clamp(2.75rem, 7.2vw, 5.25rem);
+  --text-display: clamp(2.25rem, 5.4vw, 3.75rem);
+  --text-title-1: clamp(1.875rem, 3.8vw, 3rem);
+  --text-title-2: clamp(1.5rem, 2.8vw, 2.25rem);
+  --text-title-3: clamp(1.25rem, 2vw, 1.75rem);
+  --text-headline: clamp(1.0625rem, 1.5vw, 1.3125rem);
+  --text-body: 1.0625rem;
+  --text-body-sm: 0.9375rem;
+  --text-footnote: 0.8125rem;
+  --text-caption: 0.75rem;
+  --text-nav: 0.75rem;
+  --text-eyebrow: 0.75rem;
+  --text-button: 1.0625rem;
+  --text-button-sm: 0.875rem;
+
+  /* ---------------------------------------------------------------------
+     TYPOGRAPHY · LINE HEIGHT & TRACKING
+     --------------------------------------------------------------------- */
+  --leading-hero: 1.03;
+  --leading-tight: 1.08;
+  --leading-snug: 1.2;
+  --leading-normal: 1.47;
+  --leading-relaxed: 1.62;
+
+  --tracking-hero: -0.022em;
+  --tracking-tight: -0.012em;
+  --tracking-normal: 0em;
+  --tracking-wide: 0.012em;
+  --tracking-eyebrow: 0.08em;
+
+  /* ---------------------------------------------------------------------
+     SPACING SCALE (4px base)
+     --------------------------------------------------------------------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-14: 56px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+  --space-30: 120px;
+  --space-40: 160px;
+
+  /* ---------------------------------------------------------------------
+     RADII
+     --------------------------------------------------------------------- */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+  --radius-3xl: 44px;
+  --radius-pill: 980px;
+  --radius-circle: 50%;
+
+  /* ---------------------------------------------------------------------
+     SHADOWS
+     --------------------------------------------------------------------- */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.07);
+  --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.1);
+  --shadow-drawer: 0 18px 60px rgba(0, 0, 0, 0.14);
+  --shadow-sticky: 0 1px 0 rgba(0, 0, 0, 0.06);
+  --shadow-focus: 0 0 0 4px var(--color-focus-ring);
+
+  /* ---------------------------------------------------------------------
+     MOTION · EASING & DURATION
+     --------------------------------------------------------------------- */
+  --ease-apple: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-apple-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-soft: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-instant: 90ms;
+  --duration-fast: 180ms;
+  --duration-base: 320ms;
+  --duration-slow: 520ms;
+  --duration-hero: 820ms;
+  --duration-marquee: 48s;
+
+  /* ---------------------------------------------------------------------
+     MOTION · SCROLL REVEAL & STAGGER
+     --------------------------------------------------------------------- */
+  --reveal-distance: 24px;
+  --reveal-duration: 700ms;
+  --reveal-easing: cubic-bezier(0.32, 0.72, 0, 1);
+  --reveal-stagger: 80ms;
+  --stagger-nav-item: 30ms;
+
+  /* ---------------------------------------------------------------------
+     MOTION · HOVER
+     --------------------------------------------------------------------- */
+  --hover-card-scale: 1.015;
+  --hover-media-scale: 1.02;
+  --hover-opacity-muted: 0.62;
+  --hover-opacity-full: 1;
+
+  /* ---------------------------------------------------------------------
+     LAYOUT · SHELL DIMENSIONS
+     --------------------------------------------------------------------- */
+  --nav-height: 44px;
+  --sticky-header-height: 52px;
+  --container-max: 1024px;
+  --content-max: 980px;
+  --content-wide: 1440px;
+  --gutter: 22px;
+  --gutter-mobile: 20px;
+  --section-space: clamp(56px, 7vw, 112px);
+  --section-space-sm: clamp(40px, 5vw, 72px);
+  --stack-sm: 12px;
+  --stack-md: 20px;
+  --stack-lg: 32px;
+
+  /* ---------------------------------------------------------------------
+     LAYOUT · CAROUSEL
+     --------------------------------------------------------------------- */
+  --carousel-gap: 20px;
+  --carousel-gap-mobile: 14px;
+  --carousel-card-mobile: 84vw;
+  --carousel-card-desktop: 320px;
+  --carousel-snap: x mandatory;
+  --carousel-arrow-size: 36px;
+
+  /* ---------------------------------------------------------------------
+     LAYOUT · ACCORDION
+     --------------------------------------------------------------------- */
+  --accordion-border: 1px solid var(--color-border);
+  --accordion-duration: 420ms;
+
+  /* ---------------------------------------------------------------------
+     Z-INDEX LADDER
+     --------------------------------------------------------------------- */
+  --z-base: 1;
+  --z-raised: 10;
+  --z-sticky-header: 900;
+  --z-scrim: 1000;
+  --z-mobile-overlay: 1050;
+  --z-nav: 1100;
+  --z-hamburger: 1100;
+  --z-drawer: 1120;
+
+  /* ---------------------------------------------------------------------
+     BREAKPOINT REFERENCE (documentation only, used via media queries)
+     mobile  : max-width 833px
+     tablet  : 834px – 1068px
+     desktop : 1069px and up
+     --------------------------------------------------------------------- */
+}
