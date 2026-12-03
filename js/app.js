@@ -56,6 +56,13 @@ function renderColorSwatches(colors) {
   `;
 }
 
+function renderCardAction(card) {
+  if (!card || !card.detail) return "";
+  const detail = card.detail;
+  const specsJson = JSON.stringify(detail.specs || []);
+  return `<button class="card-action" type="button" data-detail-trigger data-detail-eyebrow="${esc(detail.eyebrow || "")}" data-detail-title="${esc(card.title || "")}" data-detail-description="${esc(detail.description || "")}" data-detail-specs="${esc(specsJson)}" data-detail-cta-label="${esc(detail.ctaLabel || "")}" data-detail-cta-page="${esc(detail.ctaPage || "")}" aria-label="View details for ${esc(card.title || "this item")}">+</button>`;
+}
+
 function renderStickyHeader(pageId) {
   const cfg = STICKY_HEADERS[pageId];
   if (!cfg) return "";
@@ -112,6 +119,7 @@ function renderCarousel(id, title, subtitle, cards, cardRenderer) {
         <div class="store-card__media">${esc(card.mediaLabel)}</div>
         <h3 class="store-card__title">${esc(card.title)}</h3>
         <p class="store-card__text">${esc(card.text)}</p>
+        ${renderCardAction(card)}
       </article>
     `);
 
@@ -267,6 +275,7 @@ function renderMac(page) {
         <div class="mac-get-to-know__media">${esc(card.mediaLabel)}</div>
         <h3 class="mac-get-to-know__title">${esc(card.title)}</h3>
         <p class="mac-get-to-know__text">${esc(card.text)}</p>
+        ${renderCardAction(card)}
       </article>
     `,
     )}
@@ -319,6 +328,7 @@ function renderIpad(page) {
         <div class="ipad-get-to-know__media">${esc(card.mediaLabel)}</div>
         <h3 class="ipad-get-to-know__title">${esc(card.title)}</h3>
         <p class="ipad-get-to-know__text">${esc(card.text)}</p>
+        ${renderCardAction(card)}
       </article>
     `,
     )}
@@ -366,6 +376,7 @@ function renderIphone(page) {
         <div class="iphone-get-to-know__media">${esc(card.mediaLabel)}</div>
         <h3 class="iphone-get-to-know__title">${esc(card.title)}</h3>
         <p class="iphone-get-to-know__text">${esc(card.text)}</p>
+        ${renderCardAction(card)}
       </article>
     `,
     )}
@@ -434,6 +445,7 @@ function renderWatch(page) {
         <div class="watch-health__media">${esc(card.mediaLabel)}</div>
         <h3 class="watch-health__title">${esc(card.title)}</h3>
         <p class="watch-health__text">${esc(card.text)}</p>
+        ${renderCardAction(card)}
       </article>
     `,
     )}
@@ -568,6 +580,7 @@ function renderAirPods(page) {
               </div>
               <div class="airpods-audio-card__media">${esc(card.mediaLabel)}</div>
               <p class="airpods-audio-card__text">${esc(card.text)}</p>
+              ${renderCardAction(card)}
             </article>`,
             )
             .join("")}
@@ -634,6 +647,7 @@ function renderTvHome(page) {
             <p class="tv-home-dual__text">${esc(card.text)}</p>
           </div>
           <div class="tv-home-dual__media">${esc(card.mediaLabel)}</div>
+          ${renderCardAction(card)}
         </article>`,
         )
         .join("")}
@@ -650,6 +664,7 @@ function renderTvHome(page) {
               <div class="tv-home-bento__media">${esc(item.mediaLabel)}</div>
               <h3 class="tv-home-bento__title">${esc(item.title)}</h3>
               <p class="tv-home-bento__text">${esc(item.text)}</p>
+              ${renderCardAction(item)}
             </article>`,
             )
             .join("")}

@@ -1401,6 +1401,7 @@
   gap: var(--space-4);
 }
 .tv-home-bento__item {
+  position: relative;
   padding: var(--space-5);
   border-radius: var(--radius-xl);
   background: var(--color-bg-alt);
