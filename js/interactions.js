@@ -1,11 +1,16 @@
 // ============================================================================
-// JS/INTERACTIONS.JS — Page-scoped interactivity. Called by the SPA router
-// after every render. Every setup function is defensive: it exits early if
-// the relevant DOM is absent. Window/document listeners registered here are
-// tracked and removed on the next render.
+// JS/INTERACTIONS.JS — Page-scoped interactivity called by the SPA router after
+// every render. Registers document/window listeners and exposes cleanups for
+// teardown on the next navigation. Adds the Detail Modal (card-action trigger),
+// two-way keyboard support for carousels, and refined filters.
 // ============================================================================
 
 import { PAGES } from "./data.js";
+
+const PLAY_SVG =
+  '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 L12 7 L3 12.5 Z" fill="currentColor"/></svg>';
+const PAUSE_SVG =
+  '<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="3" y="2" width="3" height="10" fill="currentColor"/><rect x="8" y="2" width="3" height="10" fill="currentColor"/></svg>';
 
 const cleanups = [];
 const addCleanup = (fn) => cleanups.push(fn);
@@ -20,8 +25,6 @@ const runCleanup = () => {
   }
 };
 
-let revealObserver = null;
-
 const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -34,6 +37,14 @@ const esc = (s) =>
         "'": "&#39;",
       })[m],
   );
+
+const prefersReducedMotion = () =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let revealObserver = null;
+let modalEl = null;
+let modalFocusReturn = null;
+let previousBodyOverflow = "";
 
 // ----------------------------------------------------------------------------
 // SCROLL REVEAL + STAGGER
@@ -76,7 +87,7 @@ function setupReveal() {
 }
 
 // ----------------------------------------------------------------------------
-// CAROUSELS
+// CAROUSELS — arrows + keyboard + smooth scroll guard
 // ----------------------------------------------------------------------------
 function setupCarousels() {
   document.querySelectorAll(".carousel").forEach((carousel) => {
@@ -92,9 +103,10 @@ function setupCarousels() {
     };
 
     const scrollBy = (dir) => {
+      const behavior = prefersReducedMotion() ? "auto" : "smooth";
       viewport.scrollBy({
         left: dir * viewport.clientWidth * 0.8,
-        behavior: "smooth",
+        behavior,
       });
     };
 
@@ -109,8 +121,27 @@ function setupCarousels() {
       addCleanup(() => next.removeEventListener("click", handler));
     }
 
-    viewport.addEventListener("scroll", update, { passive: true });
-    addCleanup(() => viewport.removeEventListener("scroll", update));
+    const onKey = (event) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        scrollBy(-1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        scrollBy(1);
+      }
+    };
+    viewport.setAttribute("tabindex", "0");
+    viewport.addEventListener("keydown", onKey);
+    addCleanup(() => viewport.removeEventListener("keydown", onKey));
+
+    const onScroll = () => update();
+    viewport.addEventListener("scroll", onScroll, { passive: true });
+    addCleanup(() => viewport.removeEventListener("scroll", onScroll));
+
+    const onResize = () => update();
+    window.addEventListener("resize", onResize);
+    addCleanup(() => window.removeEventListener("resize", onResize));
+
     update();
   });
 }
@@ -198,20 +229,18 @@ function setupColorSwatches() {
 }
 
 // ----------------------------------------------------------------------------
-// HERO PLAY / PAUSE
+// HERO PLAY / PAUSE — toggles the button icon only, never the target's text
 // ----------------------------------------------------------------------------
 function setupHeroControls() {
   document.querySelectorAll("[data-play-toggle]").forEach((btn) => {
     const onClick = () => {
       const playing = btn.classList.toggle("is-playing");
       btn.setAttribute("aria-pressed", String(playing));
-      const targetId = btn.dataset.playToggle;
-      const target = document.getElementById(targetId);
-      if (!target) return;
-      const label = playing
-        ? "Playing ambient preview"
-        : "Paused ambient preview";
-      target.textContent = label;
+      btn.setAttribute(
+        "aria-label",
+        playing ? "Pause ambient video" : "Play ambient video",
+      );
+      btn.innerHTML = playing ? PAUSE_SVG : PLAY_SVG;
     };
     btn.addEventListener("click", onClick);
     addCleanup(() => btn.removeEventListener("click", onClick));
@@ -219,7 +248,7 @@ function setupHeroControls() {
 }
 
 // ----------------------------------------------------------------------------
-// CAMERA FOCAL LENGTH SIMULATOR (iPhone)
+// CAMERA FOCAL LENGTH SIMULATOR
 // ----------------------------------------------------------------------------
 function setupCameraSim() {
   const sim = document.querySelector(".camera-sim");
@@ -264,10 +293,7 @@ function setupWatchStudio() {
   const bandGroup = studio.querySelector('[data-studio-group="band"]');
   const data = PAGES.watch.studio;
 
-  const state = {
-    caseIdx: 0,
-    bandIdx: 0,
-  };
+  const state = { caseIdx: 0, bandIdx: 0 };
 
   const render = () => {
     if (!stage) return;
@@ -340,9 +366,7 @@ function setupVision() {
         ch.classList.toggle("is-active", i === idx);
       });
 
-      if (stage) {
-        stage.textContent = data[idx].stageLabel;
-      }
+      if (stage) stage.textContent = data[idx].stageLabel;
     };
 
     window.addEventListener("scroll", update, { passive: true });
@@ -352,7 +376,6 @@ function setupVision() {
     update();
   }
 
-  // Expandable + pill drawers
   document.querySelectorAll(".vision-pill").forEach((pill) => {
     const trigger = pill.querySelector(".vision-pill__trigger");
     const panel = pill.querySelector(".vision-pill__panel");
@@ -377,13 +400,19 @@ function setupAirPodsAudio() {
     const onClick = () => {
       const playing = btn.classList.toggle("is-playing");
       btn.setAttribute("aria-pressed", String(playing));
+      btn.setAttribute(
+        "aria-label",
+        playing ? "Pause audio preview" : "Play audio preview",
+      );
+      btn.innerHTML = playing ? PAUSE_SVG : PLAY_SVG;
       const card = btn.closest(".airpods-audio-card");
       if (!card) return;
       const media = card.querySelector(".airpods-audio-card__media");
       if (!media) return;
-      const base = media.dataset.baseLabel || media.textContent;
-      media.dataset.baseLabel = base;
-      media.textContent = playing ? "Playing audio preview…" : base;
+      if (!media.dataset.baseLabel) media.dataset.baseLabel = media.textContent;
+      media.textContent = playing
+        ? "Playing audio preview…"
+        : media.dataset.baseLabel;
     };
     btn.addEventListener("click", onClick);
     addCleanup(() => btn.removeEventListener("click", onClick));
@@ -423,7 +452,7 @@ function setupAirPodsNoise() {
 }
 
 // ----------------------------------------------------------------------------
-// ACCESSORIES — FILTER + TAB SWITCHER
+// ACCESSORIES — FILTER + TAB SWITCHER (debounced input)
 // ----------------------------------------------------------------------------
 function setupAccessories() {
   const root = document.querySelector(".accessories-page");
@@ -452,7 +481,10 @@ function setupAccessories() {
   tabs.forEach((tab) => {
     const onClick = () => {
       state.tab = tab.dataset.accessoriesTab;
-      tabs.forEach((t) => t.classList.toggle("is-active", t === tab));
+      tabs.forEach((t) => {
+        t.classList.toggle("is-active", t === tab);
+        t.setAttribute("aria-selected", String(t === tab));
+      });
       apply();
     };
     tab.addEventListener("click", onClick);
@@ -460,19 +492,27 @@ function setupAccessories() {
   });
 
   if (input) {
+    let debounceTimer = null;
     const onInput = (event) => {
-      state.query = event.target.value.trim().toLowerCase();
-      apply();
+      const value = event.target.value.trim().toLowerCase();
+      window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        state.query = value;
+        apply();
+      }, 120);
     };
     input.addEventListener("input", onInput);
-    addCleanup(() => input.removeEventListener("input", onInput));
+    addCleanup(() => {
+      window.clearTimeout(debounceTimer);
+      input.removeEventListener("input", onInput);
+    });
   }
 
   apply();
 }
 
 // ----------------------------------------------------------------------------
-// SUPPORT — TOPIC SEARCH
+// SUPPORT — TOPIC SEARCH (debounced)
 // ----------------------------------------------------------------------------
 function setupSupport() {
   const input = document.getElementById("support-topics-input");
@@ -480,21 +520,192 @@ function setupSupport() {
 
   const items = document.querySelectorAll(".support-topics__item");
   const empty = document.getElementById("support-topics-empty");
+  let debounceTimer = null;
 
   const onInput = (event) => {
     const query = event.target.value.trim().toLowerCase();
-    let visible = 0;
-    items.forEach((item) => {
-      const text = (item.dataset.topic || "").toLowerCase();
-      const match = !query || text.includes(query);
-      item.hidden = !match;
-      if (match) visible += 1;
-    });
-    if (empty) empty.classList.toggle("is-visible", visible === 0);
+    window.clearTimeout(debounceTimer);
+    debounceTimer = window.setTimeout(() => {
+      let visible = 0;
+      items.forEach((item) => {
+        const text = (item.dataset.topic || "").toLowerCase();
+        const match = !query || text.includes(query);
+        item.hidden = !match;
+        if (match) visible += 1;
+      });
+      if (empty) empty.classList.toggle("is-visible", visible === 0);
+    }, 120);
   };
 
   input.addEventListener("input", onInput);
-  addCleanup(() => input.removeEventListener("input", onInput));
+  addCleanup(() => {
+    window.clearTimeout(debounceTimer);
+    input.removeEventListener("input", onInput);
+  });
+}
+
+// ----------------------------------------------------------------------------
+// DETAIL MODAL — card-action trigger (+, ↗)
+// Trigger markup expected in cards (added by the app renderer):
+//   <button class="card-action" data-detail-trigger
+//     data-detail-eyebrow="..." data-detail-title="..."
+//     data-detail-description="..."
+//     data-detail-specs='["spec 1","spec 2"]'
+//     data-detail-cta-label="Learn more"
+//     data-detail-cta-page="store">+</button>
+// ----------------------------------------------------------------------------
+function ensureModal() {
+  if (modalEl) return;
+
+  const root = document.createElement("div");
+  root.className = "detail-modal";
+  root.id = "detail-modal";
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-modal", "true");
+  root.setAttribute("aria-hidden", "true");
+  root.innerHTML = `
+    <div class="detail-modal__backdrop" data-modal-close></div>
+    <div class="detail-modal__panel" role="document">
+      <button class="detail-modal__close" type="button" aria-label="Close details" data-modal-close>×</button>
+      <p class="detail-modal__eyebrow" data-modal-eyebrow></p>
+      <h2 class="detail-modal__title" data-modal-title></h2>
+      <p class="detail-modal__description" data-modal-description></p>
+      <div class="detail-modal__specs" data-modal-specs></div>
+      <a class="detail-modal__cta" href="#store" data-modal-cta data-page="store">Learn more</a>
+    </div>
+  `;
+  document.body.appendChild(root);
+  modalEl = root;
+
+  root.addEventListener("click", (event) => {
+    if (event.target.closest("[data-modal-close]")) {
+      event.preventDefault();
+      closeDetailModal();
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (
+      event.key === "Escape" &&
+      modalEl &&
+      modalEl.classList.contains("is-open")
+    ) {
+      closeDetailModal();
+    }
+  });
+}
+
+function lockBodyScroll() {
+  previousBodyOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+}
+
+function unlockBodyScroll() {
+  document.body.style.overflow = previousBodyOverflow || "";
+  previousBodyOverflow = "";
+}
+
+function openDetailModal(payload) {
+  ensureModal();
+  if (!modalEl) return;
+
+  const eyebrow = modalEl.querySelector("[data-modal-eyebrow]");
+  const title = modalEl.querySelector("[data-modal-title]");
+  const description = modalEl.querySelector("[data-modal-description]");
+  const specsBox = modalEl.querySelector("[data-modal-specs]");
+  const cta = modalEl.querySelector("[data-modal-cta]");
+
+  eyebrow.textContent = payload.eyebrow || "";
+  eyebrow.style.display = payload.eyebrow ? "block" : "none";
+
+  title.textContent = payload.title || "";
+
+  description.textContent = payload.description || "";
+  description.style.display = payload.description ? "block" : "none";
+
+  if (specsBox) {
+    if (payload.specs && payload.specs.length) {
+      specsBox.innerHTML = payload.specs
+        .map(
+          (s) =>
+            `<div class="detail-modal__spec"><span class="detail-modal__spec-dot"></span><span>${esc(s)}</span></div>`,
+        )
+        .join("");
+      specsBox.style.display = "flex";
+    } else {
+      specsBox.innerHTML = "";
+      specsBox.style.display = "none";
+    }
+  }
+
+  if (cta) {
+    if (payload.ctaLabel && payload.ctaPage) {
+      cta.textContent = payload.ctaLabel;
+      cta.setAttribute("href", `#${payload.ctaPage}`);
+      cta.setAttribute("data-page", payload.ctaPage);
+      cta.style.display = "inline-flex";
+    } else {
+      cta.style.display = "none";
+    }
+  }
+
+  modalFocusReturn = document.activeElement;
+  lockBodyScroll();
+  modalEl.classList.add("is-open");
+  modalEl.setAttribute("aria-hidden", "false");
+
+  const closeBtn = modalEl.querySelector(".detail-modal__close");
+  if (closeBtn) closeBtn.focus();
+}
+
+function closeDetailModal() {
+  if (!modalEl) return;
+  if (!modalEl.classList.contains("is-open")) return;
+
+  modalEl.classList.remove("is-open");
+  modalEl.setAttribute("aria-hidden", "true");
+  unlockBodyScroll();
+
+  if (modalFocusReturn && typeof modalFocusReturn.focus === "function") {
+    try {
+      modalFocusReturn.focus();
+    } catch (_e) {
+      /* noop */
+    }
+  }
+  modalFocusReturn = null;
+}
+
+function setupDetailTriggers() {
+  const onClick = (event) => {
+    const trigger = event.target.closest("[data-detail-trigger]");
+    if (!trigger) return;
+    event.preventDefault();
+
+    let specs = [];
+    const rawSpecs = trigger.dataset.detailSpecs;
+    if (rawSpecs) {
+      try {
+        const parsed = JSON.parse(rawSpecs);
+        if (Array.isArray(parsed)) specs = parsed;
+      } catch (_e) {
+        specs = [];
+      }
+    }
+
+    openDetailModal({
+      eyebrow: trigger.dataset.detailEyebrow || "",
+      title: trigger.dataset.detailTitle || "",
+      description: trigger.dataset.detailDescription || "",
+      specs,
+      ctaLabel: trigger.dataset.detailCtaLabel || "",
+      ctaPage: trigger.dataset.detailCtaPage || "",
+    });
+  };
+
+  document.addEventListener("click", onClick);
+  addCleanup(() => document.removeEventListener("click", onClick));
+  addCleanup(() => closeDetailModal());
 }
 
 // ----------------------------------------------------------------------------
@@ -505,7 +716,6 @@ function setupAnchorScroll() {
     const link = event.target.closest('a[href^="#"]');
     if (!link) return;
 
-    // SPA route wins
     if (link.dataset.page) return;
 
     const hash = link.getAttribute("href");
@@ -517,7 +727,10 @@ function setupAnchorScroll() {
     event.preventDefault();
     const offset = 52 + (document.querySelector(".chapter-nav") ? 78 : 0);
     const y = target.getBoundingClientRect().top + window.scrollY - offset;
-    window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+    window.scrollTo({
+      top: Math.max(0, y),
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
   };
 
   document.addEventListener("click", handler);
@@ -529,6 +742,7 @@ function setupAnchorScroll() {
 // ----------------------------------------------------------------------------
 export function initPageInteractions() {
   runCleanup();
+  ensureModal();
   setupReveal();
   setupCarousels();
   setupAccordions();
@@ -542,9 +756,6 @@ export function initPageInteractions() {
   setupAirPodsNoise();
   setupAccessories();
   setupSupport();
+  setupDetailTriggers();
   setupAnchorScroll();
 }
-
-// Silence an unused-import warning in strict toolchains (the esc helper is
-// kept here for parity with app.js and future page-level interactions).
-void esc;

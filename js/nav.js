@@ -1,7 +1,8 @@
 // ============================================================================
-// JS/NAV.JS — Global navbar, mega drawer, search, bag, mobile drill-down,
-// footer accordion, and shell-level state. Exports `initNavigation` (idempotent
-// boot) and `closeAllDrawers` (called by the SPA router on every navigation).
+// JS/NAV.JS — Global navbar, mega drawer (two-way open/close timers), search,
+// bag, mobile drill-down, footer accordion, and shell-level state.
+// Exports `initNavigation` (idempotent boot), `closeAllDrawers` (called by the
+// SPA router on every navigation), and re-exports of drawer controllers.
 // ============================================================================
 
 import { MEGA_MENU } from "./data.js";
@@ -20,6 +21,9 @@ const MENU_TITLES = {
   support: "Support",
 };
 
+const OPEN_DELAY = 120;
+const CLOSE_DELAY = 180;
+
 const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -33,7 +37,8 @@ const esc = (s) =>
       })[m],
   );
 
-let megaTimer = null;
+let megaOpenTimer = null;
+let megaCloseTimer = null;
 let activeMegaMenu = null;
 let bound = false;
 
@@ -50,7 +55,24 @@ function syncBodyState() {
 }
 
 // ----------------------------------------------------------------------------
-// MEGA DRAWER
+// TIMER UTILITIES
+// ----------------------------------------------------------------------------
+function clearMegaOpenTimer() {
+  if (megaOpenTimer !== null) {
+    window.clearTimeout(megaOpenTimer);
+    megaOpenTimer = null;
+  }
+}
+
+function clearMegaCloseTimer() {
+  if (megaCloseTimer !== null) {
+    window.clearTimeout(megaCloseTimer);
+    megaCloseTimer = null;
+  }
+}
+
+// ----------------------------------------------------------------------------
+// MEGA DRAWER · RENDER
 // ----------------------------------------------------------------------------
 function renderMegaColumns(columns) {
   let idx = 0;
@@ -70,9 +92,15 @@ function renderMegaColumns(columns) {
     .join("");
 }
 
+// ----------------------------------------------------------------------------
+// MEGA DRAWER · OPEN / SWITCH / CLOSE
+// ----------------------------------------------------------------------------
 function openMegaDrawer(menuId) {
   if (window.innerWidth <= 833) return;
   if (!MEGA_MENU[menuId]) return;
+
+  clearMegaOpenTimer();
+  clearMegaCloseTimer();
 
   closeSearchImmediate();
   closeBagImmediate();
@@ -126,8 +154,14 @@ function switchMegaContent(menuId) {
 }
 
 function closeMegaDrawer() {
+  clearMegaOpenTimer();
+  clearMegaCloseTimer();
+
   const drawer = document.getElementById("mega-drawer");
-  if (!drawer || !drawer.classList.contains("is-open")) return;
+  if (!drawer || !drawer.classList.contains("is-open")) {
+    activeMegaMenu = null;
+    return;
+  }
 
   const currentH = drawer.getBoundingClientRect().height;
   drawer.style.height = currentH + "px";
@@ -144,6 +178,9 @@ function closeMegaDrawer() {
 }
 
 function closeMegaImmediate() {
+  clearMegaOpenTimer();
+  clearMegaCloseTimer();
+
   const drawer = document.getElementById("mega-drawer");
   if (!drawer) return;
   drawer.classList.remove("is-open");
@@ -156,9 +193,56 @@ function closeMegaImmediate() {
 }
 
 // ----------------------------------------------------------------------------
+// MEGA DRAWER · SCHEDULED OPEN / CLOSE (TWO-WAY TIMERS)
+// ----------------------------------------------------------------------------
+function scheduleMegaOpen(menuId) {
+  if (window.innerWidth <= 833) return;
+  if (!menuId || !MEGA_MENU[menuId]) return;
+
+  clearMegaCloseTimer();
+
+  // Drawer already open with a different category → switch instantly.
+  if (activeMegaMenu && activeMegaMenu !== menuId) {
+    clearMegaOpenTimer();
+    switchMegaContent(menuId);
+    return;
+  }
+
+  // Drawer already open with same category → no-op, cancel any pending close.
+  if (activeMegaMenu === menuId) {
+    clearMegaOpenTimer();
+    return;
+  }
+
+  // Drawer closed → arm open timer (120ms hover-intent).
+  clearMegaOpenTimer();
+  megaOpenTimer = window.setTimeout(() => {
+    megaOpenTimer = null;
+    openMegaDrawer(menuId);
+  }, OPEN_DELAY);
+}
+
+function scheduleMegaClose() {
+  clearMegaOpenTimer();
+  clearMegaCloseTimer();
+
+  if (!activeMegaMenu) return;
+
+  megaCloseTimer = window.setTimeout(() => {
+    megaCloseTimer = null;
+    closeMegaDrawer();
+  }, CLOSE_DELAY);
+}
+
+function cancelMegaClose() {
+  clearMegaCloseTimer();
+}
+
+// ----------------------------------------------------------------------------
 // SEARCH DRAWER
 // ----------------------------------------------------------------------------
 function openSearchDrawer() {
+  clearMegaOpenTimer();
   closeMegaDrawer();
   closeBagImmediate();
 
@@ -250,6 +334,7 @@ function initSearchFilter() {
 // BAG DRAWER
 // ----------------------------------------------------------------------------
 function openBagDrawer() {
+  clearMegaOpenTimer();
   closeMegaDrawer();
   closeSearchImmediate();
 
@@ -306,6 +391,8 @@ function toggleBagDrawer() {
 // MOBILE OVERLAY & DRILL-DOWN
 // ----------------------------------------------------------------------------
 function openMobileOverlay() {
+  clearMegaOpenTimer();
+  clearMegaCloseTimer();
   document.body.classList.add("is-menu-open");
   syncBodyState();
   const burger = document.getElementById("hamburger");
@@ -458,43 +545,63 @@ export function initNavigation() {
   document.querySelectorAll(".nav-link[data-menu]").forEach((link) => {
     link.addEventListener("mouseenter", () => {
       if (window.innerWidth <= 833) return;
-      const menuId = link.dataset.menu;
-      if (!menuId) return;
-      if (activeMegaMenu && activeMegaMenu !== menuId) {
-        switchMegaContent(menuId);
-        return;
-      }
-      window.clearTimeout(megaTimer);
-      megaTimer = window.setTimeout(() => openMegaDrawer(menuId), 90);
+      scheduleMegaOpen(link.dataset.menu);
     });
+
+    link.addEventListener("mouseleave", () => {
+      if (window.innerWidth <= 833) return;
+      if (!activeMegaMenu) clearMegaOpenTimer();
+    });
+
     link.addEventListener("focus", () => {
       if (window.innerWidth <= 833) return;
-      const menuId = link.dataset.menu;
-      if (menuId) openMegaDrawer(menuId);
+      clearMegaCloseTimer();
+      openMegaDrawer(link.dataset.menu);
     });
+
     link.addEventListener("click", () => {
-      window.clearTimeout(megaTimer);
+      clearMegaOpenTimer();
+      clearMegaCloseTimer();
     });
   });
 
-  // Global header mouseleave closes mega
+  // Header owns both nav and mega drawer — leaving the header schedules close.
   const header = document.getElementById("global-header");
   if (header) {
+    header.addEventListener("mouseenter", () => {
+      cancelMegaClose();
+    });
     header.addEventListener("mouseleave", () => {
-      window.clearTimeout(megaTimer);
-      closeMegaDrawer();
+      scheduleMegaClose();
+    });
+  }
+
+  // Mega drawer itself — explicit cancel in case it extends outside header bounds.
+  const megaDrawer = document.getElementById("mega-drawer");
+  if (megaDrawer) {
+    megaDrawer.addEventListener("mouseenter", () => {
+      cancelMegaClose();
+    });
+    megaDrawer.addEventListener("mouseleave", () => {
+      if (window.innerWidth > 833) scheduleMegaClose();
     });
   }
 
   // Search button
   const searchBtn = document.getElementById("nav-search-button");
-  if (searchBtn) searchBtn.addEventListener("click", toggleSearchDrawer);
+  if (searchBtn) {
+    searchBtn.addEventListener("mouseenter", () => cancelMegaClose());
+    searchBtn.addEventListener("click", toggleSearchDrawer);
+  }
 
   // Bag button
   const bagBtn = document.getElementById("nav-bag-button");
-  if (bagBtn) bagBtn.addEventListener("click", toggleBagDrawer);
+  if (bagBtn) {
+    bagBtn.addEventListener("mouseenter", () => cancelMegaClose());
+    bagBtn.addEventListener("click", toggleBagDrawer);
+  }
 
-  // Mobile search/bag utility
+  // Mobile utility triggers
   document
     .querySelectorAll(
       '[data-action="search"][data-source="mobile"], [data-action="bag"][data-source="mobile"]',
@@ -563,5 +670,4 @@ export function initNavigation() {
   });
 }
 
-// Re-export helpful controls used by app.js
-export { openSearchDrawer, openBagDrawer, closeMobileOverlay };
+export { closeMobileOverlay, openBagDrawer, openSearchDrawer };
